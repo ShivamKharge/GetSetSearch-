@@ -1,4 +1,4 @@
-# FindFile — download search MVP
+# SeekByte — download search MVP
 
 A responsive download-focused search interface backed by Brave Search API. It has no database and does not host files. Search requests go through a server-side endpoint so the API key is not exposed to the browser.
 

@@ -199,8 +199,8 @@ async function searchGitHub(q, type, signal) {
       sourceName: "GitHub",
       fileType: isArchive ? "ZIP" : (repo.language || "REPO").toUpperCase(),
       direct: isArchive,
-      description: `${repo.description || "Open-source repository."} ★ ${repo.stargazers_count.toLocaleString()} stars.`
-    };
+          description: `${truncateText(repo.description || "Open-source repository.", 160)} ★ ${repo.stargazers_count.toLocaleString()} stars.`};
+    
   });
 }
 

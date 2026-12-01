@@ -15,6 +15,11 @@ const ALLOWED_TYPES = new Set([
 function isDirectUrl(url) {
   return /\.(pdf|epub|mobi|zip|rar|7z|tar|gz|exe|dmg|apk|mp3|wav|ogg|flac|mp4|mkv|webm|jpg|jpeg|png|svg|gif|docx|xlsx|pptx|txt|csv)(\?.*)?$/i.test(url);
 }
+function truncateText(text, max = 180) {
+  const clean = String(text || "").replace(/<[^>]*>?/gm, "").replace(/\s+/g, " ").trim();
+  return clean.length > max ? `${clean.slice(0, max).trim()}…` : clean;
+}
+
 
 // 1. Internet Archive (All media & files)
 async function searchInternetArchive(q, type, signal) {

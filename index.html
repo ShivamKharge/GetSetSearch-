@@ -97,7 +97,7 @@
 
   <p id="status" role="status" aria-live="polite">Enter a query to search the live web.</p>
   <section id="results" aria-label="Search results"></section>
-  <p class="fineprint">SeekByte helps discover sources; it does not host files or guarantee that a link is safe. Check the publisher and file details before downloading. Prototype powered by Internet Archive open API.</p>
+  <p class="fineprint">SeekByte helps discover sources; it does not host files or guarantee that a link is safe. Check the publisher and file details before downloading. Aggregating open libraries: Internet Archive, Open Library, Gutendex, OpenAlex, Wikimedia Commons, and GitHub Open Repositories.</p>
 </main>
 <script>
   const form = document.querySelector("#searchForm");
@@ -125,8 +125,7 @@
 
     data.results.forEach((result, index) => {
       const card = element("article", "result");
-      // Staggered reveal animation for each result card
-      card.style.animationDelay = `${Math.min(index * 0.05, 0.5)}s`;
+      card.style.animationDelay = `${Math.min(index * 0.04, 0.6)}s`;
 
       const heading = element("h2");
       const titleLink = element("a", "", result.title);
@@ -167,57 +166,214 @@
     return `(${q})${typeQueries[type] || ""}`;
   }
 
+  function isDirectFileUrl(url) {
+    return /\.(pdf|epub|mobi|zip|rar|7z|tar|gz|exe|dmg|apk|mp3|wav|ogg|flac|mp4|mkv|webm|jpg|jpeg|png|svg|gif|docx|xlsx|pptx|txt|csv)(\?.*)?$/i.test(url);
+  }
+
+  // 1. Internet Archive API (All media types)
+  async function fetchInternetArchive(q, type, signal) {
+    const archiveQuery = mapFilterToArchiveQuery(q, type);
+    const url = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(archiveQuery)}&fl[]=identifier,title,description,mediatype,format&rows=10&page=1&output=json`;
+    const res = await fetch(url, { signal });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (data.response?.docs || []).map(doc => {
+      const title = Array.isArray(doc.title) ? doc.title[0] : (doc.title || doc.identifier);
+      const descRaw = Array.isArray(doc.description) ? doc.description[0] : (doc.description || "");
+      const cleanDesc = descRaw.replace(/<[^>]*>?/gm, "").slice(0, 220) + (descRaw.length > 220 ? "…" : "");
+      const formats = Array.isArray(doc.format) ? doc.format : (doc.format ? [doc.format] : []);
+      return {
+        title,
+        url: `https://archive.org/details/${encodeURIComponent(doc.identifier)}`,
+        domain: "archive.org",
+        fileType: type !== "all" ? type.toUpperCase() : (formats[0] || doc.mediatype || "Archive"),
+        direct: false,
+        description: cleanDesc || `Media type: ${doc.mediatype || "file"} on Internet Archive.`
+      };
+    });
+  }
+
+  // 2. Open Library API (Books & Documents)
+  async function fetchOpenLibrary(q, type, signal) {
+    const url = `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=8`;
+    const res = await fetch(url, { signal });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (data.docs || []).map(book => {
+      const year = book.first_publish_year ? ` (${book.first_publish_year})` : "";
+      const author = book.author_name ? ` by ${book.author_name.slice(0, 2).join(", ")}` : "";
+      return {
+        title: `${book.title}${year}${author}`,
+        url: book.key ? `https://openlibrary.org${book.key}` : `https://openlibrary.org/search?q=${encodeURIComponent(q)}`,
+        domain: "openlibrary.org",
+        fileType: type === "pdf" ? "PDF / Book" : "Book / Document",
+        direct: false,
+        description: `Topics: ${book.subject ? book.subject.slice(0, 5).join(", ") : "Open digital book catalog entry"}.`
+      };
+    });
+  }
+
+  // 3. Gutendex / Project Gutenberg API (Direct Public-Domain Ebooks & Texts)
+  async function fetchGutendex(q, signal) {
+    const url = `https://gutendex.com/books/?search=${encodeURIComponent(q)}`;
+    const res = await fetch(url, { signal });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (data.results || []).slice(0, 8).map(book => {
+      const formats = book.formats || {};
+      const directUrl = formats["application/epub+zip"] || formats["text/plain; charset=utf-8"] || formats["text/html"] || `https://www.gutenberg.org/ebooks/${book.id}`;
+      const authors = (book.authors || []).map(a => a.name).join(", ");
+      const extLabel = formats["application/epub+zip"] ? "EPUB" : (formats["text/plain; charset=utf-8"] ? "TXT" : "EBOOK");
+      return {
+        title: authors ? `${book.title} — ${authors}` : book.title,
+        url: directUrl,
+        domain: "gutenberg.org",
+        fileType: extLabel,
+        direct: isDirectFileUrl(directUrl),
+        description: `Public domain book (${book.download_count || 0} downloads). Subjects: ${(book.subjects || []).slice(0, 3).join("; ") || "Literature"}.`
+      };
+    });
+  }
+
+  // 4. OpenAlex API (Open Research Papers & Direct PDFs)
+  async function fetchOpenAlex(q, signal) {
+    const url = `https://api.openalex.org/works?search=${encodeURIComponent(q)}&per-page=8`;
+    const res = await fetch(url, { signal });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (data.results || []).map(work => {
+      const pdfUrl = work.open_access?.oa_url || work.primary_location?.pdf_url || work.id;
+      const year = work.publication_year ? ` (${work.publication_year})` : "";
+      const authors = (work.authorships || []).slice(0, 2).map(a => a.author?.display_name).filter(Boolean).join(", ");
+      const hasDirectPdf = Boolean(work.primary_location?.pdf_url || isDirectFileUrl(pdfUrl));
+      return {
+        title: `${work.title || "Untitled Research Work"}${year}`,
+        url: pdfUrl,
+        domain: new URL(pdfUrl).hostname.replace(/^www\./, ""),
+        fileType: hasDirectPdf ? "PDF Paper" : "Research Paper",
+        direct: hasDirectPdf,
+        description: `${authors ? `Authors: ${authors}. ` : ""}Cited by ${work.cited_by_count || 0} works via OpenAlex scholarly index.`
+      };
+    });
+  }
+
+  // 5. Wikimedia Commons API (Images, Audio, Video, PDFs)
+  async function fetchWikimediaCommons(q, type, signal) {
+    const prefixMap = {
+      images: "filetype:bitmap|drawing ",
+      audio: "filetype:audio ",
+      video: "filetype:video ",
+      pdf: "filetype:office ",
+      documents: "filetype:office ",
+      all: ""
+    };
+    const searchPrefix = prefixMap[type] || "";
+    const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(searchPrefix + q)}&gsrnamespace=6&gsrlimit=8&prop=imageinfo&iiprop=url|size|mime&format=json&origin=*`;
+    const res = await fetch(url, { signal });
+    if (!res.ok) return [];
+    const data = await res.json();
+    const pages = Object.values(data.query?.pages || {});
+    return pages.map(page => {
+      const info = page.imageinfo?.[0] || {};
+      const directUrl = info.url || `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title)}`;
+      const cleanTitle = page.title.replace(/^File:/i, "");
+      const ext = cleanTitle.split(".").pop()?.toUpperCase() || "MEDIA";
+      const sizeKB = info.size ? `${Math.round(info.size / 1024)} KB` : "";
+      return {
+        title: cleanTitle,
+        url: directUrl,
+        domain: "upload.wikimedia.org",
+        fileType: ext,
+        direct: isDirectFileUrl(directUrl),
+        description: `Wikimedia Commons open media file${sizeKB ? ` (${sizeKB})` : ""}${info.mime ? ` · MIME: ${info.mime}` : ""}.`
+      };
+    });
+  }
+
+  // 6. GitHub Public Repositories & Releases API (Software, Archives, Code)
+  async function fetchGitHubRepos(q, signal) {
+    const url = `https://api.github.com/search/repositories?q=${encodeURIComponent(q)}&sort=stars&order=desc&per-page=8`;
+    const res = await fetch(url, { signal });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (data.items || []).map(repo => {
+      const zipUrl = `https://github.com/${repo.full_name}/archive/refs/heads/${repo.default_branch || "main"}.zip`;
+      return {
+        title: `${repo.full_name} (Source Archive & Releases)`,
+        url: selectedType === "archives" ? zipUrl : repo.html_url,
+        domain: "github.com",
+        fileType: selectedType === "archives" ? "ZIP Archive" : (repo.language || "Software"),
+        direct: selectedType === "archives",
+        description: `${repo.description || "Open-source software repository."} ★ ${repo.stargazers_count.toLocaleString()} stars.`
+      };
+    });
+  }
+
+  // Interleave results from different APIs so the user sees diverse sources right at the top
+  function interleaveResults(arrays) {
+    const merged = [];
+    const seenUrls = new Set();
+    const maxLen = Math.max(...arrays.map(a => a.length), 0);
+    for (let i = 0; i < maxLen; i++) {
+      for (const arr of arrays) {
+        if (i < arr.length) {
+          const item = arr[i];
+          if (!seenUrls.has(item.url)) {
+            seenUrls.add(item.url);
+            merged.push(item);
+          }
+        }
+      }
+    }
+    return merged;
+  }
+
   async function runSearch() {
     const q = input.value.trim();
     if (!q) { input.focus(); return; }
     if (activeController) activeController.abort();
     activeController = new AbortController();
+    const signal = activeController.signal;
     
     searchButton.disabled = true;
     searchButton.textContent = "Searching…";
     statusEl.classList.add("searching");
-    statusEl.textContent = "Searching the open web archive and sorting file results…";
+    statusEl.textContent = "Querying 6 open libraries & repositories in parallel…";
     resultsEl.replaceChildren();
 
     try {
-      // Uses the free, open-source Internet Archive Advanced Search API (no API key required)
-      // Automatically works locally or hosted on Render/Node.js right out of the box
-      const archiveQuery = mapFilterToArchiveQuery(q, selectedType);
-      const apiUrl = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(archiveQuery)}&fl[]=identifier,title,description,mediatype,format&rows=20&page=1&output=json`;
+      // Route queries smartly across 6 keyless open-source APIs based on the selected file filter
+      const tasks = [fetchInternetArchive(q, selectedType, signal)];
 
-      const response = await fetch(apiUrl, { signal: activeController.signal });
-      if (!response.ok) throw new Error("Search provider returned an error.");
-      const rawData = await response.json();
+      if (["all", "pdf", "documents"].includes(selectedType)) {
+        tasks.push(fetchOpenLibrary(q, selectedType, signal));
+        tasks.push(fetchGutendex(q, signal));
+        tasks.push(fetchOpenAlex(q, signal));
+      }
 
-      const docs = rawData.response?.docs || [];
-      const formattedResults = docs.map((doc) => {
-        const title = Array.isArray(doc.title) ? doc.title[0] : (doc.title || doc.identifier);
-        const descRaw = Array.isArray(doc.description) ? doc.description[0] : (doc.description || "");
-        // Strip basic HTML tags if present in archive descriptions
-        const cleanDesc = descRaw.replace(/<[^>]*>?/gm, "").slice(0, 260) + (descRaw.length > 260 ? "…" : "");
-        const formats = Array.isArray(doc.format) ? doc.format : (doc.format ? [doc.format] : []);
-        const detectedType = selectedType !== "all" 
-          ? selectedType.toUpperCase() 
-          : (formats[0] || doc.mediatype || "Resource");
+      if (["all", "images", "audio", "video", "pdf", "documents"].includes(selectedType)) {
+        tasks.push(fetchWikimediaCommons(q, selectedType, signal));
+      }
 
-        return {
-          title: title,
-          url: `https://archive.org/details/${encodeURIComponent(doc.identifier)}`,
-          domain: "archive.org",
-          fileType: detectedType,
-          direct: false,
-          description: cleanDesc || `Media type: ${doc.mediatype || "file"} on Internet Archive.`
-        };
-      });
+      if (["all", "software", "archives"].includes(selectedType)) {
+        tasks.push(fetchGitHubRepos(q, signal));
+      }
+
+      const settled = await Promise.allSettled(tasks);
+      const sourceBuckets = settled
+        .filter(res => res.status === "fulfilled" && Array.isArray(res.value))
+        .map(res => res.value);
+
+      const combinedResults = interleaveResults(sourceBuckets);
 
       const data = {
         query: q,
-        count: formattedResults.length,
-        results: formattedResults
+        count: combinedResults.length,
+        results: combinedResults
       };
 
       renderResults(data);
-      statusEl.textContent = `${data.count} results for “${data.query}” · Filter: ${selectedType}`;
+      statusEl.textContent = `${data.count} results across ${sourceBuckets.filter(b => b.length > 0).length} active open libraries · Filter: ${selectedType}`;
     } catch (error) {
       if (error.name === "AbortError") return;
       statusEl.textContent = error.message || "Something went wrong.";
@@ -236,11 +392,4 @@
 
   filterButtons.forEach((button) => {
     button.addEventListener("click", () => {
-      selectedType = button.dataset.type;
-      filterButtons.forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
-      if (input.value.trim()) runSearch();
-    });
-  });
-</script>
-</body>
-</html>
+      selectedType = button.dat

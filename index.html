@@ -11,31 +11,63 @@
     * { box-sizing:border-box; }
     body { margin:0; min-height:100vh; background:radial-gradient(ellipse at top,#202b40 0%,var(--bg) 55%); color:var(--text); font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
     main { width:min(900px,100%); margin:auto; padding:44px 20px 70px; }
-    header { text-align:center; margin:28px 0 30px; }
-    .logo { width:54px;height:54px; display:grid;place-items:center;margin:0 auto 14px;border:1px solid #3c4b68;border-radius:18px;background:#202a3d;font-size:26px; }
+    
+    /* Subtle entry and interactive animations */
+    @keyframes fadeSlideDown {
+      from { opacity: 0; transform: translateY(-14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes cardPopIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes floatLogo {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 0.7; }
+      50% { opacity: 1; }
+    }
+
+    header { text-align:center; margin:28px 0 30px; animation: fadeSlideDown 0.5s ease-out both; }
+    .logo { width:54px;height:54px; display:grid;place-items:center;margin:0 auto 14px;border:1px solid #3c4b68;border-radius:18px;background:#202a3d;font-size:26px; animation: floatLogo 3.5s ease-in-out infinite; transition: transform 0.2s ease, border-color 0.2s ease; }
+    .logo:hover { border-color: var(--accent); transform: scale(1.06); }
     h1 { margin:0; font-size:clamp(2rem,6vw,3.3rem); letter-spacing:-.045em; }
     .subtitle { color:var(--muted); margin:10px auto 0; max-width:540px; }
-    form { display:flex; gap:10px; padding:8px; background:var(--panel); border:1px solid var(--line); border-radius:18px; box-shadow:0 16px 55px #0003; }
+    
+    form { display:flex; gap:10px; padding:8px; background:var(--panel); border:1px solid var(--line); border-radius:18px; box-shadow:0 16px 55px #0003; animation: fadeSlideDown 0.55s ease-out 0.08s both; transition: border-color 0.25s ease, box-shadow 0.25s ease; }
+    form:focus-within { border-color: var(--accent); box-shadow: 0 16px 55px #0005, 0 0 0 3px rgba(169, 199, 255, 0.14); }
+    
     input,button,select { font:inherit; }
     input { min-width:0; flex:1; border:0; outline:0; color:var(--text); background:transparent; padding:12px; }
-    button { cursor:pointer; border:0; border-radius:12px; padding:11px 18px; font-weight:700; background:var(--accent); color:var(--accentText); }
+    button { cursor:pointer; border:0; border-radius:12px; padding:11px 18px; font-weight:700; background:var(--accent); color:var(--accentText); transition: transform 0.16s ease, filter 0.16s ease, background-color 0.2s ease; }
+    button:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.06); }
+    button:active:not(:disabled) { transform: translateY(1px); }
     button:disabled { opacity:.6; cursor:wait; }
-    .filters { display:flex; gap:8px; flex-wrap:wrap; margin:18px 0 24px; justify-content:center; }
-    .filter { border:1px solid var(--line); background:#181d28; color:var(--muted); padding:8px 13px; border-radius:999px; font-size:14px; }
-    .filter[aria-pressed="true"] { background:var(--accent); color:var(--accentText); border-color:var(--accent); }
-    #status { color:var(--muted); min-height:26px; margin:12px 2px; font-size:14px; }
+    
+    .filters { display:flex; gap:8px; flex-wrap:wrap; margin:18px 0 24px; justify-content:center; animation: fadeSlideDown 0.6s ease-out 0.14s both; }
+    .filter { border:1px solid var(--line); background:#181d28; color:var(--muted); padding:8px 13px; border-radius:999px; font-size:14px; transition: all 0.2s ease; }
+    .filter:hover { border-color: #4a5875; color: var(--text); transform: translateY(-1px); }
+    .filter[aria-pressed="true"] { background:var(--accent); color:var(--accentText); border-color:var(--accent); transform: scale(1.03); }
+    
+    #status { color:var(--muted); min-height:26px; margin:12px 2px; font-size:14px; transition: opacity 0.2s ease; }
+    #status.searching { animation: pulseGlow 1.3s ease-in-out infinite; color: var(--accent); }
+    
     #results { display:grid; gap:12px; }
-    .result { border:1px solid var(--line); border-radius:16px; background:#171c27e8; padding:18px; overflow-wrap:anywhere; }
+    .result { border:1px solid var(--line); border-radius:16px; background:#171c27e8; padding:18px; overflow-wrap:anywhere; animation: cardPopIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease; }
+    .result:hover { transform: translateY(-3px); border-color: #455473; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28); }
     .result h2 { margin:0 0 6px; font-size:18px; line-height:1.35; }
-    .result h2 a { color:#c4d8ff; text-decoration:none; }
-    .result h2 a:hover { text-decoration:underline; }
+    .result h2 a { color:#c4d8ff; text-decoration:none; transition: color 0.15s ease; }
+    .result h2 a:hover { text-decoration:underline; color:#ffffff; }
     .meta { display:flex; flex-wrap:wrap; align-items:center; gap:8px; color:var(--muted); font-size:12px; margin-bottom:10px; }
     .tag { border:1px solid #3a465c; border-radius:6px; padding:2px 7px; }
     .desc { margin:0 0 14px; color:#d2d8e5; font-size:14px; }
     .actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
-    .open { text-decoration:none; display:inline-block; background:#293750; color:#dce8ff; padding:8px 12px; border-radius:9px; font-size:14px; font-weight:650; }
+    .open { text-decoration:none; display:inline-block; background:#293750; color:#dce8ff; padding:8px 12px; border-radius:9px; font-size:14px; font-weight:650; transition: background-color 0.2s ease, transform 0.15s ease; }
+    .open:hover { background:#36496b; transform: translateX(2px); }
     .fineprint { color:var(--muted); font-size:12px; margin-top:26px; }
-    .empty { text-align:center; border:1px dashed var(--line); padding:28px 16px; border-radius:16px; color:var(--muted); }
+    .empty { text-align:center; border:1px dashed var(--line); padding:28px 16px; border-radius:16px; color:var(--muted); animation: cardPopIn 0.35s ease-out both; }
     @media (max-width:560px) { main{padding:22px 14px 48px} header{margin-top:20px} form{gap:4px} form button{padding:10px 12px} input{padding:10px 7px} .result{padding:15px} }
   </style>
 </head>
@@ -43,7 +75,7 @@
 <main>
   <header>
     <div class="logo" aria-hidden="true">↧</div>
-    <h1>FindFile</h1>
+    <h1>SeekByte</h1>
     <p class="subtitle">Search smarter for files, downloads, and useful resources across the web.</p>
   </header>
 
@@ -65,7 +97,7 @@
 
   <p id="status" role="status" aria-live="polite">Enter a query to search the live web.</p>
   <section id="results" aria-label="Search results"></section>
-  <p class="fineprint">FindFile helps discover sources; it does not host files or guarantee that a link is safe. Check the publisher and file details before downloading. Search powered by Brave Search.</p>
+  <p class="fineprint">SeekByte helps discover sources; it does not host files or guarantee that a link is safe. Check the publisher and file details before downloading. Prototype powered by Internet Archive open API.</p>
 </main>
 <script>
   const form = document.querySelector("#searchForm");
@@ -91,8 +123,11 @@
       return;
     }
 
-    for (const result of data.results) {
+    data.results.forEach((result, index) => {
       const card = element("article", "result");
+      // Staggered reveal animation for each result card
+      card.style.animationDelay = `${Math.min(index * 0.05, 0.5)}s`;
+
       const heading = element("h2");
       const titleLink = element("a", "", result.title);
       titleLink.href = result.url;
@@ -115,7 +150,21 @@
 
       card.append(heading, meta, description, actions);
       resultsEl.append(card);
-    }
+    });
+  }
+
+  function mapFilterToArchiveQuery(q, type) {
+    const typeQueries = {
+      all: "",
+      pdf: " AND format:(Text PDF OR Additional Text PDF)",
+      images: " AND mediatype:image",
+      video: " AND mediatype:movies",
+      audio: " AND mediatype:audio",
+      software: " AND mediatype:software",
+      archives: " AND format:(ZIP OR RAR OR 7z OR GZIP)",
+      documents: " AND mediatype:texts"
+    };
+    return `(${q})${typeQueries[type] || ""}`;
   }
 
   async function runSearch() {
@@ -123,23 +172,58 @@
     if (!q) { input.focus(); return; }
     if (activeController) activeController.abort();
     activeController = new AbortController();
+    
     searchButton.disabled = true;
     searchButton.textContent = "Searching…";
-    statusEl.textContent = "Searching the live web and sorting likely file results…";
+    statusEl.classList.add("searching");
+    statusEl.textContent = "Searching the open web archive and sorting file results…";
     resultsEl.replaceChildren();
 
     try {
-      const params = new URLSearchParams({ q, type: selectedType });
-      const response = await fetch(`/api/search?${params.toString()}`, { signal: activeController.signal });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Search failed.");
+      // Uses the free, open-source Internet Archive Advanced Search API (no API key required)
+      // Automatically works locally or hosted on Render/Node.js right out of the box
+      const archiveQuery = mapFilterToArchiveQuery(q, selectedType);
+      const apiUrl = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(archiveQuery)}&fl[]=identifier,title,description,mediatype,format&rows=20&page=1&output=json`;
+
+      const response = await fetch(apiUrl, { signal: activeController.signal });
+      if (!response.ok) throw new Error("Search provider returned an error.");
+      const rawData = await response.json();
+
+      const docs = rawData.response?.docs || [];
+      const formattedResults = docs.map((doc) => {
+        const title = Array.isArray(doc.title) ? doc.title[0] : (doc.title || doc.identifier);
+        const descRaw = Array.isArray(doc.description) ? doc.description[0] : (doc.description || "");
+        // Strip basic HTML tags if present in archive descriptions
+        const cleanDesc = descRaw.replace(/<[^>]*>?/gm, "").slice(0, 260) + (descRaw.length > 260 ? "…" : "");
+        const formats = Array.isArray(doc.format) ? doc.format : (doc.format ? [doc.format] : []);
+        const detectedType = selectedType !== "all" 
+          ? selectedType.toUpperCase() 
+          : (formats[0] || doc.mediatype || "Resource");
+
+        return {
+          title: title,
+          url: `https://archive.org/details/${encodeURIComponent(doc.identifier)}`,
+          domain: "archive.org",
+          fileType: detectedType,
+          direct: false,
+          description: cleanDesc || `Media type: ${doc.mediatype || "file"} on Internet Archive.`
+        };
+      });
+
+      const data = {
+        query: q,
+        count: formattedResults.length,
+        results: formattedResults
+      };
+
       renderResults(data);
       statusEl.textContent = `${data.count} results for “${data.query}” · Filter: ${selectedType}`;
     } catch (error) {
       if (error.name === "AbortError") return;
       statusEl.textContent = error.message || "Something went wrong.";
-      resultsEl.append(element("div", "empty", "Search could not be completed. Check your API setup or try again."));
+      resultsEl.append(element("div", "empty", "Search could not be completed. Check your connection or try again."));
     } finally {
+      statusEl.classList.remove("searching");
       searchButton.disabled = false;
       searchButton.textContent = "Search";
     }
